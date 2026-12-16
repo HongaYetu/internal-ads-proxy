@@ -4,6 +4,13 @@ Todas as alterações relevantes deste package estão documentadas aqui.
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/) e o versionamento segue [SemVer](https://semver.org/) — com a ressalva (típica de packages `internal-*`) que pode haver breaking changes em releases minor se sincronizados com a central.
 
+## [0.15.0] — 2026-12-16
+
+### Adicionado
+- **A localização de quem vê segue para a central.** O `serve` lê os cabeçalhos da Cloudflare que chegam ao serviço (`CF-IPCountry` e, com a transformação «Add visitor location headers» ligada na zona, `cf-region-code`) e manda `geo_country` e `geo_regiao` (ISO 3166-2, `AO-LUA`) no corpo. A central passou a ter público-alvo por província (monólito, 16/12/2026), e um serviço que a chama pela rede interna (`host_header`) não lhe levava esses cabeçalhos: sem isto, um anúncio com províncias nunca saía nos serviços.
+  - O que o pedido já disser fica. A província do IP só vai quando o país é o do IP; `XX` e `T1` (Tor) contam como desconhecido.
+  - Regra nova no `validate`: `geo_regiao` (antes deitava-se fora).
+
 ## [0.14.0] — 2026-11-27
 
 ### Adicionado

@@ -130,6 +130,34 @@ class AdsProxyServeTest extends TestCase
         Http::assertSent(fn ($pedido) => ! array_key_exists('honga_user_id', $pedido->data()));
     }
 
+    public function test_a_localizacao_de_quem_ve_segue_pelos_cabecalhos_da_cloudflare(): void
+    {
+        Http::fake(['*/serve' => Http::response(['estado' => 'ok', 'data' => null])]);
+        $cabecalhos = ['CF-IPCountry' => 'AO', 'cf-region-code' => 'BGU'];
+
+        $this->postJson($this->enderecoDoServe(), ['espaco_slug' => 'humbi_shop'], $cabecalhos)->assertOk();
+        Http::assertSent(fn ($pedido) => $pedido['geo_country'] === 'AO' && $pedido['geo_regiao'] === 'AO-BGU');
+
+        Http::fake(['*/serve' => Http::response(['estado' => 'ok', 'data' => null])]);
+        $this->postJson($this->enderecoDoServe(), ['espaco_slug' => 'humbi_shop', 'geo_regiao' => 'AO-LUA'], $cabecalhos)->assertOk();
+        Http::assertSent(fn ($pedido) => $pedido['geo_regiao'] === 'AO-LUA');
+    }
+
+    public function test_sem_cabecalhos_ou_com_outro_pais_nao_inventa_a_provincia(): void
+    {
+        Http::fake(['*/serve' => Http::response(['estado' => 'ok', 'data' => null])]);
+        $this->postJson($this->enderecoDoServe(), ['espaco_slug' => 'humbi_shop'])->assertOk();
+        Http::assertSent(fn ($pedido) => ! array_key_exists('geo_regiao', $pedido->data()) && ! array_key_exists('geo_country', $pedido->data()));
+
+        Http::fake(['*/serve' => Http::response(['estado' => 'ok', 'data' => null])]);
+        $this->postJson($this->enderecoDoServe(), ['espaco_slug' => 'humbi_shop', 'geo_country' => 'PT'], ['CF-IPCountry' => 'AO', 'cf-region-code' => 'LUA'])->assertOk();
+        Http::assertSent(fn ($pedido) => $pedido['geo_country'] === 'PT' && ! array_key_exists('geo_regiao', $pedido->data()));
+
+        Http::fake(['*/serve' => Http::response(['estado' => 'ok', 'data' => null])]);
+        $this->postJson($this->enderecoDoServe(), ['espaco_slug' => 'humbi_shop'], ['CF-IPCountry' => 'XX', 'cf-region-code' => 'LUA'])->assertOk();
+        Http::assertSent(fn ($pedido) => ! array_key_exists('geo_regiao', $pedido->data()));
+    }
+
     protected function enderecoDoServe(): string
     {
         return '/'.trim((string) config('ads-proxy.route_prefix', 'api/ads-proxy'), '/').'/serve';

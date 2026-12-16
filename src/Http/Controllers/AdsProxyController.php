@@ -30,6 +30,8 @@ class AdsProxyController extends Controller
             'device_id' => 'nullable|string|max:128',
             'user_age' => 'nullable|integer|min:0|max:120',
             'geo_country' => 'nullable|string|size:2',
+            // A província de quem vê (ISO 3166-2, `AO-LUA`), para o público-alvo por província da central.
+            'geo_regiao' => ['nullable', 'string', 'regex:/^[A-Za-z]{2}-[A-Za-z0-9]{1,3}$/'],
             'formatos_aceites' => 'nullable|array|max:14',
             'formatos_aceites.*.largura' => 'required_with:formatos_aceites|integer|min:1|max:10000',
             'formatos_aceites.*.altura' => 'required_with:formatos_aceites|integer|min:1|max:10000',
@@ -61,7 +63,37 @@ class AdsProxyController extends Controller
             $dados['honga_user_id'] = $hongaUserId;
         }
 
+        $dados = $this->comALocalizacao($request, $dados);
+
         return $this->forward($this->client->serve($dados));
+    }
+
+    /**
+     * O país e a província de quem vê, pelos cabeçalhos da Cloudflare que chegam a este serviço (`CF-IPCountry` e,
+     * com a transformação «Add visitor location headers» ligada na zona, `cf-region-code`).
+     *
+     * A central lê-os ela própria quando o pedido lhe chega pela Cloudflare, mas um serviço que a chama pela rede
+     * interna (`host_header`) não os leva: sem isto, um anúncio com províncias nunca saía nos serviços. O que o
+     * pedido já disser fica; a província do IP só vai quando o país é o do IP.
+     *
+     * @param  array<string, mixed>  $dados
+     * @return array<string, mixed>
+     */
+    protected function comALocalizacao(Request $request, array $dados): array
+    {
+        $pais = strtoupper(trim((string) $request->header('CF-IPCountry', '')));
+        if (preg_match('/^[A-Z]{2}$/', $pais) !== 1 || in_array($pais, ['XX', 'T1'], true)) {
+            return $dados;
+        }
+
+        $dados['geo_country'] = strtoupper((string) ($dados['geo_country'] ?? $pais));
+
+        $codigo = strtoupper(trim((string) $request->header('cf-region-code', '')));
+        if (empty($dados['geo_regiao']) && $dados['geo_country'] === $pais && preg_match('/^[A-Z0-9]{1,3}$/', $codigo) === 1) {
+            $dados['geo_regiao'] = "{$pais}-{$codigo}";
+        }
+
+        return $dados;
     }
 
     public function videoEvent(Request $request): JsonResponse
