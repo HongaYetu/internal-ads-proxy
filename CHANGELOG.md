@@ -10,6 +10,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/) e o versionament
 - **A localização de quem vê segue para a central.** O `serve` lê os cabeçalhos da Cloudflare que chegam ao serviço (`CF-IPCountry` e, com a transformação «Add visitor location headers» ligada na zona, `cf-region-code`) e manda `geo_country` e `geo_regiao` (ISO 3166-2, `AO-LUA`) no corpo. A central passou a ter público-alvo por província (monólito, 16/12/2026), e um serviço que a chama pela rede interna (`host_header`) não lhe levava esses cabeçalhos: sem isto, um anúncio com províncias nunca saía nos serviços.
   - O que o pedido já disser fica. A província do IP só vai quando o país é o do IP; `XX` e `T1` (Tor) contam como desconhecido.
   - Regra nova no `validate`: `geo_regiao` (antes deitava-se fora).
+- **A cidade de quem vê também segue** (`cf-ipcity` → `geo_cidade`), para o público-alvo por localidade da central (Viana, Lubango…). Só vai quando a província é a do IP; o que o pedido já disser fica, e a central normaliza o nome. Regra nova no `validate`: `geo_cidade`.
 
 ## [0.14.0] — 2026-11-27
 

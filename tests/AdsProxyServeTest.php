@@ -143,6 +143,23 @@ class AdsProxyServeTest extends TestCase
         Http::assertSent(fn ($pedido) => $pedido['geo_regiao'] === 'AO-LUA');
     }
 
+    public function test_a_cidade_de_quem_ve_segue_so_com_a_provincia_do_ip(): void
+    {
+        $cabecalhos = ['CF-IPCountry' => 'AO', 'cf-region-code' => 'LUA', 'cf-ipcity' => 'Viana'];
+
+        Http::fake(['*/serve' => Http::response(['estado' => 'ok', 'data' => null])]);
+        $this->postJson($this->enderecoDoServe(), ['espaco_slug' => 'humbi_shop'], $cabecalhos)->assertOk();
+        Http::assertSent(fn ($pedido) => $pedido['geo_regiao'] === 'AO-LUA' && $pedido['geo_cidade'] === 'Viana');
+
+        Http::fake(['*/serve' => Http::response(['estado' => 'ok', 'data' => null])]);
+        $this->postJson($this->enderecoDoServe(), ['espaco_slug' => 'humbi_shop', 'geo_regiao' => 'AO-HUI'], $cabecalhos)->assertOk();
+        Http::assertSent(fn ($pedido) => $pedido['geo_regiao'] === 'AO-HUI' && ! array_key_exists('geo_cidade', $pedido->data()));
+
+        Http::fake(['*/serve' => Http::response(['estado' => 'ok', 'data' => null])]);
+        $this->postJson($this->enderecoDoServe(), ['espaco_slug' => 'humbi_shop', 'geo_cidade' => 'Cacuaco'], $cabecalhos)->assertOk();
+        Http::assertSent(fn ($pedido) => $pedido['geo_cidade'] === 'Cacuaco');
+    }
+
     public function test_sem_cabecalhos_ou_com_outro_pais_nao_inventa_a_provincia(): void
     {
         Http::fake(['*/serve' => Http::response(['estado' => 'ok', 'data' => null])]);

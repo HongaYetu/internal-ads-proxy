@@ -32,6 +32,8 @@ class AdsProxyController extends Controller
             'geo_country' => 'nullable|string|size:2',
             // A província de quem vê (ISO 3166-2, `AO-LUA`), para o público-alvo por província da central.
             'geo_regiao' => ['nullable', 'string', 'regex:/^[A-Za-z]{2}-[A-Za-z0-9]{1,3}$/'],
+            // A cidade de quem vê, em texto (`Viana`), para o público-alvo por localidade da central.
+            'geo_cidade' => 'nullable|string|max:100',
             'formatos_aceites' => 'nullable|array|max:14',
             'formatos_aceites.*.largura' => 'required_with:formatos_aceites|integer|min:1|max:10000',
             'formatos_aceites.*.altura' => 'required_with:formatos_aceites|integer|min:1|max:10000',
@@ -69,12 +71,14 @@ class AdsProxyController extends Controller
     }
 
     /**
-     * O país e a província de quem vê, pelos cabeçalhos da Cloudflare que chegam a este serviço (`CF-IPCountry` e,
-     * com a transformação «Add visitor location headers» ligada na zona, `cf-region-code`).
+     * O país, a província e a cidade de quem vê, pelos cabeçalhos da Cloudflare que chegam a este serviço
+     * (`CF-IPCountry` e, com a transformação «Add visitor location headers» ligada na zona, `cf-region-code` e
+     * `cf-ipcity`).
      *
      * A central lê-os ela própria quando o pedido lhe chega pela Cloudflare, mas um serviço que a chama pela rede
      * interna (`host_header`) não os leva: sem isto, um anúncio com províncias nunca saía nos serviços. O que o
-     * pedido já disser fica; a província do IP só vai quando o país é o do IP.
+     * pedido já disser fica; a província do IP só vai quando o país é o do IP, e a cidade do IP só quando a província é
+     * a do IP. A cidade vai como chega: quem a normaliza é a central.
      *
      * @param  array<string, mixed>  $dados
      * @return array<string, mixed>
@@ -91,6 +95,12 @@ class AdsProxyController extends Controller
         $codigo = strtoupper(trim((string) $request->header('cf-region-code', '')));
         if (empty($dados['geo_regiao']) && $dados['geo_country'] === $pais && preg_match('/^[A-Z0-9]{1,3}$/', $codigo) === 1) {
             $dados['geo_regiao'] = "{$pais}-{$codigo}";
+        }
+
+        $cidade = trim((string) $request->header('cf-ipcity', ''));
+        if (empty($dados['geo_cidade']) && $cidade !== '' && mb_strlen($cidade) <= 100
+            && preg_match('/^[A-Z0-9]{1,3}$/', $codigo) === 1 && strtoupper((string) ($dados['geo_regiao'] ?? '')) === "{$pais}-{$codigo}") {
+            $dados['geo_cidade'] = $cidade;
         }
 
         return $dados;
